@@ -1,33 +1,8 @@
-const Database = require("better-sqlite3");
 const fs = require("fs");
 const path = require("path");
 
-const DB_PATH = path.join(__dirname, "data.sqlite");
-const db = new Database(DB_PATH);
-
-db.pragma("journal_mode = WAL");
-
-// --- Схема ---
-db.exec(`
-CREATE TABLE IF NOT EXISTS operators (
-  name TEXT PRIMARY KEY,
-  status TEXT NOT NULL DEFAULT 'idle',   -- idle | break | lunch
-  started_at TEXT,                        -- ISO время начала текущего перерыва/обеда
-  breaks_used INTEGER NOT NULL DEFAULT 0, -- сколько 15-мин перерывов использовано сегодня
-  lunch_used INTEGER NOT NULL DEFAULT 0,  -- использован ли обед сегодня (0/1)
-  last_reset_date TEXT                    -- дата (YYYY-MM-DD), на которую считаются лимиты
-);
-
-CREATE TABLE IF NOT EXISTS history (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  name TEXT NOT NULL,
-  type TEXT NOT NULL,        -- break | lunch
-  started_at TEXT NOT NULL,
-  ended_at TEXT,
-  duration_sec INTEGER,
-  overtime INTEGER NOT NULL DEFAULT 0 -- 1 если превышен лимит времени
-);
-`);
+const DATA_PATH = path.join(__dirname, "data.json");
+const OPERATORS_FILE = path.join(__dirname, "operators.json");
 
 // --- Лимиты (в секундах) ---
 const LIMITS = {
@@ -39,44 +14,74 @@ function todayStr() {
   return new Date().toISOString().slice(0, 10); // YYYY-MM-DD (UTC)
 }
 
-// Подтягиваем список операторов из operators.json, не трогая существующих
-function syncOperatorsFromFile() {
-  const filePath = path.join(__dirname, "operators.json");
-  if (!fs.existsSync(filePath)) return;
-  const names = JSON.parse(fs.readFileSync(filePath, "utf-8"));
-  const insert = db.prepare(
-    `INSERT OR IGNORE INTO operators (name, status, last_reset_date) VALUES (?, 'idle', ?)`
-  );
-  const today = todayStr();
-  const tx = db.transaction((list) => {
-    for (const n of list) insert.run(n.trim(), today);
-  });
-  tx(names);
+// --- Загрузка/сохранение состояния ---
+function loadState() {
+  if (!fs.existsSync(DATA_PATH)) {
+    return { operators: {}, history: [], nextHistoryId: 1 };
+  }
+  try {
+    return JSON.parse(fs.readFileSync(DATA_PATH, "utf-8"));
+  } catch (e) {
+    console.error("Не удалось прочитать data.json, начинаю с пустого состояния:", e);
+    return { operators: {}, history: [], nextHistoryId: 1 };
+  }
 }
 
-// Сбрасывает дневные лимиты оператора, если наступил новый день
-function resetIfNewDay(op) {
+function saveState(state) {
+  const tmpPath = DATA_PATH + ".tmp";
+  fs.writeFileSync(tmpPath, JSON.stringify(state, null, 2), "utf-8");
+  fs.renameSync(tmpPath, DATA_PATH);
+}
+
+let state = loadState();
+
+function syncOperatorsFromFile() {
+  if (!fs.existsSync(OPERATORS_FILE)) return;
+  const names = JSON.parse(fs.readFileSync(OPERATORS_FILE, "utf-8"));
+  const today = todayStr();
+  let changed = false;
+  for (const raw of names) {
+    const name = raw.trim();
+    if (!state.operators[name]) {
+      state.operators[name] = {
+        status: "idle",
+        started_at: null,
+        breaks_used: 0,
+        lunch_used: 0,
+        last_reset_date: today,
+      };
+      changed = true;
+    }
+  }
+  if (changed) saveState(state);
+}
+
+function resetIfNewDay(name) {
+  const op = state.operators[name];
+  if (!op) return null;
   const today = todayStr();
   if (op.last_reset_date !== today) {
-    db.prepare(
-      `UPDATE operators SET breaks_used = 0, lunch_used = 0, last_reset_date = ? WHERE name = ?`
-    ).run(today, op.name);
     op.breaks_used = 0;
     op.lunch_used = 0;
     op.last_reset_date = today;
+    saveState(state);
   }
   return op;
 }
 
 function getOperators() {
-  const rows = db.prepare(`SELECT * FROM operators ORDER BY name`).all();
-  return rows.map(resetIfNewDay);
+  return Object.keys(state.operators)
+    .sort((a, b) => a.localeCompare(b, "ru"))
+    .map((name) => {
+      resetIfNewDay(name);
+      return { name, ...state.operators[name] };
+    });
 }
 
 function getOperator(name) {
-  const op = db.prepare(`SELECT * FROM operators WHERE name = ?`).get(name);
-  if (!op) return null;
-  return resetIfNewDay(op);
+  if (!state.operators[name]) return null;
+  resetIfNewDay(name);
+  return { name, ...state.operators[name] };
 }
 
 function startActivity(name, type) {
@@ -96,17 +101,22 @@ function startActivity(name, type) {
   }
 
   const now = new Date().toISOString();
-  db.prepare(
-    `UPDATE operators SET status = ?, started_at = ? WHERE name = ?`
-  ).run(type, now, name);
+  state.operators[name].status = type;
+  state.operators[name].started_at = now;
 
-  const info = db
-    .prepare(
-      `INSERT INTO history (name, type, started_at) VALUES (?, ?, ?)`
-    )
-    .run(name, type, now);
+  const historyId = state.nextHistoryId++;
+  state.history.push({
+    id: historyId,
+    name,
+    type,
+    started_at: now,
+    ended_at: null,
+    duration_sec: null,
+    overtime: 0,
+  });
 
-  return { ok: true, historyId: info.lastInsertRowid, startedAt: now };
+  saveState(state);
+  return { ok: true, historyId, startedAt: now };
 }
 
 function endActivity(name) {
@@ -123,41 +133,30 @@ function endActivity(name) {
   const limit = LIMITS[type];
   const overtime = durationSec > limit.seconds ? 1 : 0;
 
-  const row = db
-    .prepare(
-      `SELECT id FROM history WHERE name = ? AND type = ? AND started_at = ? AND ended_at IS NULL ORDER BY id DESC LIMIT 1`
-    )
-    .get(name, type, op.started_at);
-
-  if (row) {
-    db.prepare(
-      `UPDATE history SET ended_at = ?, duration_sec = ?, overtime = ? WHERE id = ?`
-    ).run(now.toISOString(), durationSec, overtime, row.id);
+  for (let i = state.history.length - 1; i >= 0; i--) {
+    const h = state.history[i];
+    if (h.name === name && h.type === type && h.ended_at === null) {
+      h.ended_at = now.toISOString();
+      h.duration_sec = durationSec;
+      h.overtime = overtime;
+      break;
+    }
   }
 
-  const updates = { status: "idle", started_at: null };
-  if (type === "break") updates.breaks_used = op.breaks_used + 1;
-  if (type === "lunch") updates.lunch_used = 1;
+  state.operators[name].status = "idle";
+  state.operators[name].started_at = null;
+  if (type === "break") state.operators[name].breaks_used += 1;
+  if (type === "lunch") state.operators[name].lunch_used = 1;
 
-  db.prepare(
-    `UPDATE operators SET status = 'idle', started_at = NULL, breaks_used = ?, lunch_used = ? WHERE name = ?`
-  ).run(
-    type === "break" ? op.breaks_used + 1 : op.breaks_used,
-    type === "lunch" ? 1 : op.lunch_used,
-    name
-  );
-
+  saveState(state);
   return { ok: true, durationSec, overtime: !!overtime };
 }
 
 function getHistory(dateStr) {
   const date = dateStr || todayStr();
-  const rows = db
-    .prepare(
-      `SELECT * FROM history WHERE started_at LIKE ? ORDER BY started_at DESC`
-    )
-    .all(`${date}%`);
-  return rows;
+  return state.history
+    .filter((h) => h.started_at.slice(0, 10) === date)
+    .sort((a, b) => (a.started_at < b.started_at ? 1 : -1));
 }
 
 module.exports = {
