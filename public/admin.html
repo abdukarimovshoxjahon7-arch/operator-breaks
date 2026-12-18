@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Панель супервизора — перерывы</title>
+<link rel="stylesheet" href="admin.css" />
+</head>
+<body>
+  <div class="wrap">
+    <h1>Панель супервизора</h1>
+
+    <section class="panel">
+      <h2>Сейчас</h2>
+      <table id="liveTable">
+        <thead>
+          <tr><th>Оператор</th><th>Статус</th><th>Время</th><th>Перерывы</th><th>Обед</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2>История за день</h2>
+        <input type="date" id="dateInput" />
+      </div>
+      <table id="historyTable">
+        <thead>
+          <tr><th>Оператор</th><th>Тип</th><th>Начало</th><th>Конец</th><th>Длительность</th><th>Превышение</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </section>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

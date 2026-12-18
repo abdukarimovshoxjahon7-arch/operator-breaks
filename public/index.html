@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Отметка перерывов — операторы</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <h1>Отметка перерывов</h1>
+
+    <div id="selectScreen" class="card">
+      <label for="operatorSelect">Выберите себя:</label>
+      <select id="operatorSelect">
+        <option value="">— выбрать —</option>
+      </select>
+      <button id="chooseBtn">Войти</button>
+    </div>
+
+    <div id="mainScreen" class="card hidden">
+      <div class="header-row">
+        <h2 id="currentName"></h2>
+        <button id="switchBtn" class="link-btn">Сменить оператора</button>
+      </div>
+
+      <div id="statusBox" class="status-box">
+        <div id="statusText">Статус: свободен</div>
+        <div id="timer" class="timer hidden">00:00</div>
+      </div>
+
+      <div id="errorBox" class="error hidden"></div>
+
+      <div class="actions">
+        <button id="breakBtn" class="action-btn">Перерыв (15 мин)</button>
+        <button id="lunchBtn" class="action-btn">Обед (30 мин)</button>
+        <button id="endBtn" class="action-btn end hidden">Вернулся</button>
+      </div>
+
+      <div class="limits">
+        <div>Перерывов использовано: <span id="breaksUsed">0</span> / 2</div>
+        <div>Обед использован: <span id="lunchUsed">нет</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
