@@ -131,6 +131,38 @@ button:active { opacity: 0.85; }
 
 .actions .action-btn { margin-bottom: 10px; }
 
+.break-reasons { margin-bottom: 10px; }
+
+.break-reasons-label {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.break-reasons-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reason-btn {
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  margin-bottom: 0;
+  font-weight: 500;
+}
+
+.reason-btn:active { background: var(--primary); color: var(--primary-text); }
+
+.reason-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.reason-text {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 4px;
+}
+
 .action-btn.end { background: var(--success); }
 
 .limits {

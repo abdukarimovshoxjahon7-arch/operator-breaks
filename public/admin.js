@@ -36,9 +36,12 @@ async function loadLive() {
     const statusLabel = op.status === "idle" ? "Свободен" : op.status === "break" ? "Перерыв" : "Обед";
     const timeCell = op.status === "idle" ? "—" : elapsedNow(op.startedAt);
 
+    const reasonCell = op.status === "break" && op.reason ? escapeHtml(op.reason) : "—";
+
     tr.innerHTML = `
       <td>${escapeHtml(op.name)}</td>
       <td class="status-cell">${statusLabel}</td>
+      <td>${reasonCell}</td>
       <td>${timeCell}</td>
       <td>${op.breaksUsed} / 2</td>
       <td>${op.lunchUsed ? "использован" : "нет"}</td>
@@ -56,9 +59,11 @@ async function loadHistory() {
     const tr = document.createElement("tr");
     if (h.overtime) tr.classList.add("overtime-row");
     const typeLabel = h.type === "break" ? "Перерыв" : "Обед";
+    const reasonCell = h.type === "break" && h.reason ? escapeHtml(h.reason) : "—";
     tr.innerHTML = `
       <td>${escapeHtml(h.name)}</td>
       <td>${typeLabel}</td>
+      <td>${reasonCell}</td>
       <td>${fmtTime(h.started_at)}</td>
       <td>${fmtTime(h.ended_at)}</td>
       <td class="duration-cell">${fmtDuration(h.duration_sec)}</td>

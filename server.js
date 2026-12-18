@@ -16,19 +16,20 @@ app.get("/api/operators", (req, res) => {
     name: o.name,
     status: o.status,
     startedAt: o.started_at,
+    reason: o.reason,
     breaksUsed: o.breaks_used,
     lunchUsed: o.lunch_used,
   }));
-  res.json({ operators: ops, limits: db.LIMITS });
+  res.json({ operators: ops, limits: db.LIMITS, breakReasons: db.BREAK_REASONS });
 });
 
 // Начать перерыв/обед
 app.post("/api/start", (req, res) => {
-  const { name, type } = req.body || {};
+  const { name, type, reason } = req.body || {};
   if (!name || !type) {
     return res.status(400).json({ ok: false, error: "Не хватает данных" });
   }
-  const result = db.startActivity(name, type);
+  const result = db.startActivity(name, type, reason);
   if (!result.ok) return res.status(400).json(result);
   res.json(result);
 });

@@ -7,7 +7,9 @@ const currentName = document.getElementById("currentName");
 const statusText = document.getElementById("statusText");
 const timerEl = document.getElementById("timer");
 const errorBox = document.getElementById("errorBox");
-const breakBtn = document.getElementById("breakBtn");
+const breakReasons = document.getElementById("breakReasons");
+const reasonButtons = document.querySelectorAll(".reason-btn");
+const reasonText = document.getElementById("reasonText");
 const lunchBtn = document.getElementById("lunchBtn");
 const endBtn = document.getElementById("endBtn");
 const breaksUsedEl = document.getElementById("breaksUsed");
@@ -51,21 +53,29 @@ function renderState(op) {
   breaksUsedEl.textContent = op.breaksUsed;
   lunchUsedEl.textContent = op.lunchUsed ? "да" : "нет";
 
-  breakBtn.classList.toggle("hidden", op.status !== "idle");
+  breakReasons.classList.toggle("hidden", op.status !== "idle");
   lunchBtn.classList.toggle("hidden", op.status !== "idle");
   endBtn.classList.toggle("hidden", op.status === "idle");
 
-  breakBtn.disabled = op.breaksUsed >= limits.break.maxPerDay;
+  const breaksLeft = op.breaksUsed >= limits.break.maxPerDay;
+  reasonButtons.forEach((btn) => (btn.disabled = breaksLeft));
   lunchBtn.disabled = op.lunchUsed >= limits.lunch.maxPerDay;
 
   clearInterval(tickHandle);
 
   if (op.status === "idle") {
     statusText.textContent = "Статус: свободен";
+    reasonText.classList.add("hidden");
     timerEl.classList.add("hidden");
   } else {
     const label = op.status === "break" ? "Перерыв" : "Обед";
     statusText.textContent = `Статус: ${label}`;
+    if (op.status === "break" && op.reason) {
+      reasonText.textContent = `Причина: ${op.reason}`;
+      reasonText.classList.remove("hidden");
+    } else {
+      reasonText.classList.add("hidden");
+    }
     timerEl.classList.remove("hidden");
 
     const limitSec = limits[op.status].seconds;
@@ -106,11 +116,11 @@ switchBtn.addEventListener("click", () => {
   loadOperators();
 });
 
-async function startActivity(type) {
+async function startActivity(type, reason) {
   const res = await fetch("/api/start", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: currentOperator, type }),
+    body: JSON.stringify({ name: currentOperator, type, reason }),
   });
   const data = await res.json();
   if (!data.ok) return showError(data.error);
@@ -129,7 +139,9 @@ endBtn.addEventListener("click", async () => {
   refresh();
 });
 
-breakBtn.addEventListener("click", () => startActivity("break"));
+reasonButtons.forEach((btn) => {
+  btn.addEventListener("click", () => startActivity("break", btn.dataset.reason));
+});
 lunchBtn.addEventListener("click", () => startActivity("lunch"));
 
 async function enterMain() {

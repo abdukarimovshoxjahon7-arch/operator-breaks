@@ -26,13 +26,22 @@
 
       <div id="statusBox" class="status-box">
         <div id="statusText">Статус: свободен</div>
+        <div id="reasonText" class="reason-text hidden"></div>
         <div id="timer" class="timer hidden">00:00</div>
       </div>
 
       <div id="errorBox" class="error hidden"></div>
 
       <div class="actions">
-        <button id="breakBtn" class="action-btn">Перерыв (15 мин)</button>
+        <div id="breakReasons" class="break-reasons">
+          <div class="break-reasons-label">Перерыв (15 мин):</div>
+          <div class="break-reasons-grid">
+            <button class="reason-btn" data-reason="Перекур">Перекур</button>
+            <button class="reason-btn" data-reason="WC">WC</button>
+            <button class="reason-btn" data-reason="Магазин">Магазин</button>
+            <button class="reason-btn" data-reason="Другое">Другое</button>
+          </div>
+        </div>
         <button id="lunchBtn" class="action-btn">Обед (30 мин)</button>
         <button id="endBtn" class="action-btn end hidden">Вернулся</button>
       </div>

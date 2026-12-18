@@ -46,6 +46,7 @@ function syncOperatorsFromFile() {
       state.operators[name] = {
         status: "idle",
         started_at: null,
+        reason: null,
         breaks_used: 0,
         lunch_used: 0,
         last_reset_date: today,
@@ -84,7 +85,9 @@ function getOperator(name) {
   return { name, ...state.operators[name] };
 }
 
-function startActivity(name, type) {
+const BREAK_REASONS = ["Перекур", "WC", "Магазин", "Другое"];
+
+function startActivity(name, type, reason) {
   const op = getOperator(name);
   if (!op) return { ok: false, error: "Оператор не найден" };
   if (op.status !== "idle") {
@@ -100,15 +103,22 @@ function startActivity(name, type) {
     return { ok: false, error: "Обед на сегодня уже использован" };
   }
 
+  let finalReason = null;
+  if (type === "break") {
+    finalReason = BREAK_REASONS.includes(reason) ? reason : "Другое";
+  }
+
   const now = new Date().toISOString();
   state.operators[name].status = type;
   state.operators[name].started_at = now;
+  state.operators[name].reason = finalReason;
 
   const historyId = state.nextHistoryId++;
   state.history.push({
     id: historyId,
     name,
     type,
+    reason: finalReason,
     started_at: now,
     ended_at: null,
     duration_sec: null,
@@ -145,6 +155,7 @@ function endActivity(name) {
 
   state.operators[name].status = "idle";
   state.operators[name].started_at = null;
+  state.operators[name].reason = null;
   if (type === "break") state.operators[name].breaks_used += 1;
   if (type === "lunch") state.operators[name].lunch_used = 1;
 
@@ -161,6 +172,7 @@ function getHistory(dateStr) {
 
 module.exports = {
   LIMITS,
+  BREAK_REASONS,
   syncOperatorsFromFile,
   getOperators,
   getOperator,
